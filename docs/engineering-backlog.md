@@ -550,3 +550,73 @@ role in the failure list.
 **What makes the fix safe:** run the script in the test tenant with `-WhatIf`, then for real with
 one Entra role, one PIM group and one Azure role at subscription and resource-group scope; then
 activate each in the app and confirm the fresh sign-in.
+
+---
+
+## Least-privilege activation for Azure roles is not supported (Ignite 2026 preview)
+
+**Evidence:** Ignite 2026 put "Allow least-privilege role activation" into public preview
+([Entra.Chat with the PIM product manager](https://entra.news/p/all-the-new-microsoft-entra-pim-features), the most detailed source while Learn is thin): a
+policy flag on the eligible Azure role (Activation tab) lets the user activate any role whose
+permissions are a subset of it, Reader instead of Owner. The eligible role's policy still governs
+approval, MFA, justification and maximum duration
+([Learn](https://learn.microsoft.com/entra/id-governance/privileged-identity-management/pim-resource-roles-configure-role-settings#allow-least-privilege-role-activation)).
+Azure roles only; Microsoft gives no date for Entra roles. Learn documents only the portal and My
+Access, no API: not the policy rule's name, not where the list of allowed roles comes from, not
+whether the ARM `SelfActivate` carries the lower `roleDefinitionId` with the eligible role's
+`linkedRoleEligibilityScheduleId`, nor whether api-version `2020-10-01` accepts it. Parked by the
+maintainer 2026-12-01 to revisit in a few weeks.
+
+**Why it matters:** it is the scope picker's other half — the app already narrows *where* an Azure
+role is activated; this narrows *what*. Without it, a user whose tenant enables the flag has to go
+back to the portal for the least-privileged path.
+
+**What makes the fix safe:** a spike in the licensed test tenant first: enable the flag on an Owner
+eligibility, activate Reader in the portal with the browser's network trace open, and keep the
+request, the response and the policy rule as anonymised fixtures. Write the findings into the
+`azure-rbac-pim-arm-api` skill before any code. Run the open points of "Narrowed Azure activation"
+in the same session. Then `/junis:grilling`: the open questions include how the active row names
+the role ("Reader via Owner"), what Extend time and the pin star do with a downgraded activation,
+and that the form must keep showing the *eligible* role's limits. It mutates tenant state:
+`/code-review high`, user guide EN and DE in the same commit.
+
+---
+
+## PIM for app roles is not supported (Ignite 2026 preview)
+
+**Evidence:** PIM gained a fourth provider at Ignite 2026 ([Entra.Chat with the PIM product manager](https://entra.news/p/all-the-new-microsoft-entra-pim-features)), eligible assignments to
+application-defined app roles ([Learn](https://learn.microsoft.com/entra/id-governance/privileged-identity-management/concept-pim-for-app-roles)).
+The preview needs a Microsoft 365 E7 licence in the tenant. Learn documents only the admin-center
+flow (ID Governance → PIM → App Roles (Preview)) and lists no Graph API for it as of 2026-12-01.
+Two behaviours differ from every provider the app has: after activation the target application
+needs a new token before the role takes effect, and deactivation or expiry does not end issued
+tokens or running sessions in that application
+([Learn](https://learn.microsoft.com/entra/id-governance/privileged-identity-management/app-roles-activate)).
+
+**Why it matters:** a fourth section next to directory roles, groups and Azure roles is the obvious
+fit, and organisations that use app roles for privileged access in their own line-of-business apps
+will ask for it.
+
+**What makes the fix safe:** wait until Graph documents the API, and until a test tenant with E7 is
+available. It very likely needs a new Graph scope — the first one since CLAUDE.md's "a new scope
+gets a token request of its own" rule, so that mechanism (silent request, feature visible but
+disabled with a missing-consent hint) gets built with it, along with an ADR, SECURITY.md's scope
+list for junis-hosted and PRIVACY.md. The UI must say that the application needs a fresh sign-in
+after activation and that deactivating does not cut a running session.
+
+---
+
+## Docs do not reflect the Ignite 2026 PIM previews
+
+**Evidence:** per the Ignite 2026 previews ([Entra.Chat with the PIM product manager](https://entra.news/p/all-the-new-microsoft-entra-pim-features)), My Access can now activate Entra roles, Azure roles and PIM groups in one portal
+(preview), so README's "Why" table, which compares only the admin center and PowerShell ("three
+tabs"), no longer shows the closest alternative. PIM-only mode for Azure (an Azure Policy that
+blocks active assignments made outside PIM) is admin-side but makes activation the only way in —
+worth one line where the docs address admins.
+
+**Why it matters:** a comparison that leaves out the free first-party alternative reads as
+marketing to the admins the README is trying to convince.
+
+**What makes the fix safe:** check My Access against a test tenant first (multi-tenant switching,
+Azure scope narrowing), so the comparison states what it actually does, not what the preview
+announcement says.
