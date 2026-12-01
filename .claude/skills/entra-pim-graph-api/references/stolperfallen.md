@@ -196,7 +196,7 @@ Activating membership of a role-assignable group:
 1. Makes the user a member of the group (time-limited)
 2. The role assignment to the group is **independent** — it must itself be either permanent (`Assigned`) or PIM-activated separately
 
-If the group has an `Eligible` role assignment (not `Assigned`), activating group membership alone won't grant the role. The role activation is a separate step on the group as principal.
+If the group has an `Eligible` role assignment (not `Assigned`), activating group membership alone won't grant the role. Each member then activates the role **themselves, with their own principalId** — not the group as principal. The role eligibility only becomes visible to the user once the membership is active, so an eligible member activates twice: group first, then role ([Learn: activate eligible Azure role assignments](https://learn.microsoft.com/azure/role-based-access-control/role-assignments-eligible-activate#activate-group-membership-if-needed), [Learn: groups concept](https://learn.microsoft.com/entra/identity/role-based-access-control/groups-concept#use-pim-to-make-a-group-eligible-for-a-role-assignment)).
 
 In practice, most topologies use `Assigned` for the group-to-role binding and `Eligible` for the user-to-group binding. Verify per-group.
 
